@@ -100,8 +100,36 @@ filter_invalid_results: false`,
 			},
 		},
 		{
-			name:      "invalid config",
-			value:     `measurements: { 123, 456 }`,
+			name: "valid config with slug",
+			value: `
+measurements:
+  - id: 123
+    slug: dns-eu
+  - id: 456`,
+			expected: Config{
+				Measurements: []Measurement{
+					{ID: "123", Slug: "dns-eu"},
+					{ID: "456"},
+				},
+				FilterInvalidResults: true,
+			},
+		},
+		{
+			name: "duplicate slug",
+			value: `
+measurements:
+  - id: 123
+    slug: a
+  - id: 456
+    slug: a`,
+			wantsFail: true,
+		},
+		{
+			name: "invalid slug characters",
+			value: `
+measurements:
+  - id: 123
+    slug: "bad slug"`,
 			wantsFail: true,
 		},
 	}
@@ -121,4 +149,13 @@ filter_invalid_results: false`,
 			assert.Equal(te, test.expected, *c)
 		})
 	}
+}
+
+func TestSlugFor(t *testing.T) {
+	c := &Config{Measurements: []Measurement{{ID: "1", Slug: "a"}, {ID: "2"}}}
+	assert.Equal(t, "a", c.SlugFor("1"))
+	assert.Equal(t, "", c.SlugFor("2"))
+	assert.Equal(t, "", c.SlugFor("3"))
+	var nilCfg *Config
+	assert.Equal(t, "", nilCfg.SlugFor("1"))
 }

@@ -84,6 +84,22 @@ histogram_buckets:
 filter_invalid_results: true
 ```
 
+#### Stable slugs
+
+Measurement IDs can change over time. To write PromQL that survives that, give a measurement an optional `slug`. It is exported as an additional `slug` label next to `measurement`.
+
+```YAML
+measurements:
+  - id: 8772164
+    slug: dns-eu
+```
+
+```
+atlas_ping_avg_latency{slug="dns-eu"}
+```
+
+Slugs must be unique and may contain letters, digits, `_`, `.` and `-`. Measurements without a slug export `slug=""`, which Prometheus treats the same as the label being absent, so existing queries keep working. Ad hoc requests (`?measurement_id=`) use the slug configured for that ID, if any.
+
 ### Call metrics URI
 
 when using config file mode:
