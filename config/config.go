@@ -5,11 +5,14 @@ package config
 import (
 	"fmt"
 	"io"
+	"regexp"
 
 	"time"
 
 	yaml "gopkg.in/yaml.v2"
 )
+
+var slugPattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
 
 // Config represents the configuration for the exporter
 type Config struct {
@@ -34,7 +37,9 @@ type RttHistogramBucket struct {
 
 // Measurement represents config options for one measurement
 type Measurement struct {
-	ID      string        `yaml:"id"`
+	ID string `yaml:"id"`
+	// Slug is an optional, stable, operator-chosen label value exported as `slug`
+	Slug    string        `yaml:"slug,omitempty"`
 	Timeout time.Duration `yaml:"timeout,omitempty"`
 }
 
@@ -46,6 +51,41 @@ func (c *Config) MeasurementIDs() []string {
 	}
 
 	return ids
+}
+
+// SlugFor returns the configured slug for a measurement ID (empty if none)
+func (c *Config) SlugFor(id string) string {
+	if c == nil {
+		return ""
+	}
+
+	for _, m := range c.Measurements {
+		if m.ID == id {
+			return m.Slug
+		}
+	}
+
+	return ""
+}
+
+func (c *Config) validate() error {
+	slugs := make(map[string]string)
+	for _, m := range c.Measurements {
+		if m.Slug == "" {
+			continue
+		}
+
+		if !slugPattern.MatchString(m.Slug) {
+			return fmt.Errorf("invalid slug %q for measurement %s: must match %s", m.Slug, m.ID, slugPattern)
+		}
+
+		if other, found := slugs[m.Slug]; found {
+			return fmt.Errorf("slug %q is used by both measurement %s and %s", m.Slug, other, m.ID)
+		}
+		slugs[m.Slug] = m.ID
+	}
+
+	return nil
 }
 
 // Load loads a config from a reader
@@ -67,5 +107,9 @@ func Load(r io.Reader) (*Config, error) {
 		return nil, fmt.Errorf("could not parse config: %v", err)
 	}
 
-	return c, err
+	if err := c.validate(); err != nil {
+		return nil, fmt.Errorf("invalid config: %v", err)
+	}
+
+	return c, nil
 }
